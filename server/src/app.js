@@ -14,6 +14,7 @@ import { asyncRoute } from './utils.js';
 import { pool } from './database.js';
 
 const app = express();
+app.set('trust proxy', 1);
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const clientDirectory = path.resolve(currentDirectory, '../../client/dist');
 
