@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Gestión de lotes, fechas de entrega e historial para talleres de costura.">
+  <title>Costura</title>
+  <link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+  <section class="login-screen" id="loginScreen">
+    <div class="login-card">
+      <img class="login-logo" src="/src/assets/logo2.png" alt="Logotipo del taller">
+      <form class="login-form" id="loginForm">
+        <h1>Iniciar sesión</h1>
+        <div class="field"><label for="loginUsername">Usuario</label><input id="loginUsername" autocomplete="username" required maxlength="60"></div>
+        <div class="field"><label for="loginPassword">Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required maxlength="128"></div>
+        <p class="form-error" id="loginError" role="alert" hidden></p>
+        <p class="form-success" id="loginSuccess" role="status" hidden></p>
+        <button class="btn btn-primary" type="submit">Ingresar</button>
+        <button class="text-link" id="showRegisterButton" type="button">Crear cuenta de trabajador</button>
+      </form>
+      <form class="register-form" id="registerForm" hidden>
+        <h1>Crear cuenta</h1>
+        <p>El registro público crea cuentas de trabajador. Un administrador puede cambiar el rol después.</p>
+        <div class="field"><label for="registerUsername">Usuario</label><input id="registerUsername" autocomplete="username" required maxlength="60"></div>
+        <div class="field"><label for="registerPassword">Contraseña (mínimo 12 caracteres)</label><input id="registerPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></div>
+        <p class="form-error" id="registerError" role="alert" hidden></p>
+        <button class="btn btn-primary" type="submit">Registrarme como trabajador</button>
+        <button class="text-link" id="showLoginButton" type="button">Volver a iniciar sesión</button>
+      </form>
+    </div>
+  </section>
+  <div class="layout" id="appLayout" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="#inicio" aria-label="Sistema de Gestión de Costura, ir al resumen">
+        <img class="brand-mark" src="/src/assets/logo2.png" alt="">
+        <span class="brand-name">Sistema de Gestión de Costura</span>
+      </a>
+      <div>
+        <div class="nav-label">Menú principal</div>
+        <nav aria-label="Módulos">
+          <a class="nav-link active" href="#inicio" data-route="inicio" aria-current="page"><span class="ico">▦</span>Resumen</a>
+          <a class="nav-link" href="#lotes" data-route="lotes"><span class="ico">▤</span>Lotes</a>
+          <a class="nav-link" href="#alertas" data-route="alertas"><span class="ico">◷</span>Alertas</a>
+          <a class="nav-link" href="#chat" data-route="chat"><span class="ico">✉</span>Chat</a>
+          <a class="nav-link" href="#historial" data-route="historial" data-admin-only><span class="ico">↺</span>Historial</a>
+          <a class="nav-link" href="#historial" data-route="historial" data-worker-only hidden><span class="ico">↺</span>Historial</a>
+          <a class="nav-link" href="#usuarios" data-route="usuarios" data-admin-only><span class="ico">♙</span>Usuarios</a>
+          <a class="nav-link" href="#perfil" data-route="perfil"><span class="ico">♙</span>Perfil</a>
+        </nav>
+      </div>
+    </aside>
+    <main>
+      <div class="connection-error" id="connectionError" role="alert" hidden></div>
+      <div class="topbar session-bar">
+        <div class="session-identity">
+          <img class="session-logo" src="/src/assets/logo2.png" alt="">
+          <span id="sessionRole"></span>
+        </div>
+        <div class="profile"><a class="profile-username text-link" id="sessionUsername" href="#perfil"></a><button class="btn btn-secondary" id="logoutButton" type="button">Salir</button></div>
+      </div>
+
+      <section class="app-view" id="view-inicio" data-view="inicio">
+        <section class="stats" id="dashboardStats" aria-label="Resumen de lotes">
+          <button class="stat stat-action" id="openLotModal" type="button" data-admin-manager><span class="stat-top">Lotes registrados <span class="stat-icon">▤</span></span><span class="stat-value" id="totalCount">0</span><span class="stat-foot">Registrar un lote</span></button>
+          <article class="stat" id="workerTotalStat" data-worker-only hidden><div class="stat-top"><span id="workerTotalLabel">Lotes asignados</span> <span class="stat-icon">▤</span></div><div class="stat-value" id="workerTotalCount">0</div><div class="stat-foot">Tus trabajos asignados</div></article>
+          <article class="stat pending-stat"><div class="stat-top">Pendientes <span class="stat-icon">◷</span></div><div class="stat-value" id="pendingCount">0</div><div class="stat-foot"><strong>Por organizar</strong> y comenzar</div><div class="pending-lot-list" id="pendingLotList" data-admin-only></div><div class="worker-summary-list worker-pending-list" id="workerPendingList" data-worker-only hidden></div></article>
+          <article class="stat progress-stat"><div class="stat-top">En confección <span class="stat-icon">✂</span></div><div class="stat-value" id="progressCount">0</div><div class="stat-foot">Lotes actualmente en proceso</div><div class="worker-summary-list worker-progress-list" id="workerProgressList" data-worker-only hidden></div></article>
+          <article class="stat completed-stat" id="completedStat"><div class="stat-top">Terminados <span class="stat-icon">✓</span></div><div class="stat-value" id="completedCount">0</div><div class="completed-lot-list" id="completedLotList"></div></article>
+        </section>
+        <section class="content-grid" id="dashboardContent">
+          <article class="panel">
+            <div class="panel-head" id="overviewPanelHead"><div><h2 class="panel-title" id="overviewPanelTitle">Lotes recientes</h2><div class="panel-caption" id="overviewPanelCaption">Estado y fecha límite</div></div><a class="text-link" href="#lotes" data-admin-only>Ver todos →</a></div>
+            <div class="overview-lot-list" id="overviewLotList"></div>
+          </article>
+        </section>
+      </section>
+
+      <section class="app-view" id="view-lotes" data-view="lotes" hidden>
+        <section class="page-heading" id="lotPageHeading">
+          <div><div class="eyebrow">Producción</div><h1>Lotes de trabajo</h1><p class="subtitle">Consulta el estado y el tiempo disponible para cada lote.</p></div>
+        </section>
+        <article class="panel module-panel">
+          <div class="panel-head"><div><h2 class="panel-title" id="lotListTitle">Todos los lotes</h2><div class="panel-caption" id="lotListCaption">El color de cada fila corresponde al estado del trabajo</div></div><button class="btn btn-secondary" id="exportBtn" data-admin-only>↓ Exportar CSV</button></div>
+          <div class="search-row"><input class="search" id="searchInput" placeholder="Buscar por lote, prenda o encargado…" aria-label="Buscar lotes"><select class="search status-filter" id="statusFilter" aria-label="Filtrar por estado"><option value="">Todos los estados</option><option>Pendiente</option><option value="En proceso">En confección</option><option>Terminado</option><option>Entregado</option></select></div>
+          <div class="table-wrap"><table><thead><tr><th>Lote / Prenda</th><th>Encargado</th><th>Fecha límite</th><th>Estado</th><th>Tiempo restante</th><th>Acciones</th></tr></thead><tbody id="lotTable"></tbody></table><div class="empty" id="emptyState"></div></div>
+        </article>
+        <article class="panel module-panel" id="lotAlertsPanel">
+          <div class="panel-head alert-panel-head"><div><h2 class="panel-title">Alertas</h2><div class="panel-caption">Permanecen visibles hasta que un administrador o gerente las elimine</div></div><button class="btn btn-primary" id="openAlertModal" type="button" data-admin-manager hidden>＋ Crear alerta</button></div>
+          <div class="alert-list" id="alertList"></div>
+        </article>
+      </section>
+
+      <section class="app-view" id="view-chat" data-view="chat" hidden>
+        <article class="panel chat-panel">
+          <div class="panel-head"><div><h2 class="panel-title">Chat por lote</h2><div class="panel-caption">Mensajes y archivos del equipo asignado</div></div><select class="search chat-lot-select" id="chatLotSelect" aria-label="Seleccionar lote"></select></div>
+          <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+          <form class="chat-composer" id="chatForm">
+            <label class="chat-text-label" for="chatText">Mensaje</label>
+            <textarea id="chatText" maxlength="2000" placeholder="Escribe un mensaje…" rows="2"></textarea>
+            <div class="chat-composer-actions">
+              <label class="chat-attach btn btn-secondary" for="chatAttachment">📎 Foto o audio</label>
+              <input id="chatAttachment" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,audio/*" hidden>
+              <button class="btn btn-secondary" id="chatRecordAudio" type="button">Grabar audio</button>
+              <button class="btn btn-primary" id="chatSendButton" type="submit">Enviar</button>
+            </div>
+            <div class="chat-attachment-name" id="chatAttachmentName" aria-live="polite"></div>
+          </form>
+        </article>
+      </section>
+
+      <section class="app-view" id="view-historial" data-view="historial" hidden>
+        <article class="panel module-panel">
+          <div class="history-list" id="historyList"></div>
+        </article>
+      </section>
+
+      <section class="app-view" id="view-usuarios" data-view="usuarios" data-admin-only hidden>
+        <article class="panel module-panel">
+          <div class="panel-head"><div><h2 class="panel-title">Usuarios</h2><div class="panel-caption">Cuentas de trabajador y gerente. Las cuentas administradoras solo se gestionan desde la base de datos.</div></div></div>
+          <div class="user-list" id="userList"></div>
+        </article>
+      </section>
+
+      <section class="app-view" id="view-perfil" data-view="perfil" hidden>
+        <article class="panel module-panel profile-panel">
+          <div class="panel-head"><div><h2 class="panel-title">Mi perfil</h2><div class="panel-caption">Consulta tu cuenta y actualiza tu contraseña.</div></div></div>
+          <div class="profile-details">
+            <div><span>Usuario</span><strong id="profileUsername"></strong></div>
+            <div><span>Rol</span><strong id="profileRole"></strong></div>
+          </div>
+          <form class="password-form" id="passwordForm">
+            <h3>Cambiar contraseña</h3>
+            <div class="field"><label for="currentPassword">Contraseña actual</label><input id="currentPassword" type="password" autocomplete="current-password" maxlength="128" required></div>
+            <div class="field"><label for="newPassword">Nueva contraseña (mínimo 12 caracteres)</label><input id="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></div>
+            <div class="field"><label for="confirmNewPassword">Confirmar nueva contraseña</label><input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></div>
+            <p class="form-error" id="passwordError" role="alert" hidden></p>
+            <p class="form-success" id="passwordSuccess" role="status" hidden></p>
+            <button class="btn btn-primary" type="submit">Actualizar contraseña</button>
+          </form>
+        </article>
+      </section>
+
+      <div class="footer"><span>Costura · Sistema de gestión de lotes</span><span>Datos sincronizados mediante la API</span></div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="lotModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="lotModalTitle" hidden>
+    <form class="modal" id="lotForm">
+      <div class="modal-head"><div><div class="eyebrow">Nuevo registro</div><h2 id="lotModalTitle">Registrar lote</h2></div><button class="close" type="button" data-close-modal="lotModalBackdrop" aria-label="Cerrar">×</button></div>
+      <div class="form-grid">
+        <div class="field"><label for="lotDate">Fecha de ingreso</label><input id="lotDate" type="date" required></div>
+        <div class="field full"><label for="lotModel">Modelo de prenda</label><input id="lotModel" maxlength="120" placeholder="Pendiente de completar"></div>
+        <div class="field full"><label for="lotPerson">Encargado</label><select id="lotPerson" required><option value="">Selecciona un encargado</option></select></div>
+        <div class="field full"><label>Trabajadores adicionales</label><div class="worker-checkbox-list" id="lotWorkers" aria-describedby="lotWorkersHint"></div><small id="lotWorkersHint">Marca o desmarca a cada integrante. El encargado también recibirá el lote automáticamente.</small></div>
+      </div>
+      <div class="form-actions"><button class="btn btn-secondary" type="button" data-close-modal="lotModalBackdrop">Cancelar</button><button class="btn btn-primary" type="submit">Guardar lote</button></div>
+    </form>
+  </div>
+
+  <div class="modal-backdrop" id="lotDetailsModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="lotDetailsTitle" hidden>
+    <form class="modal" id="lotDetailsForm">
+      <div class="modal-head"><div><div class="eyebrow">Detalle del lote</div><h2 id="lotDetailsTitle"></h2></div><button class="close" type="button" data-close-modal="lotDetailsModalBackdrop" aria-label="Cerrar">×</button></div>
+      <p id="lotDetailsMetadata"></p>
+      <p id="lotDetailsTeam"></p>
+      <p id="lotDetailsMessage"></p>
+      <p id="lotDetailsProgress"></p>
+        <button class="btn btn-secondary" id="openCompletionFromDetails" type="button" hidden>Registrar prendas terminadas</button>
+      <div class="field" id="adminLotModelField"><label for="adminLotModel">Modelo pendiente</label><input id="adminLotModel" maxlength="120"></div>
+      <div class="field" id="adminLotQuantityField"><label for="adminLotQuantity">Cantidad pendiente</label><input id="adminLotQuantity" type="number" min="1" max="1000000" step="1"></div>
+      <div class="form-actions"><button class="btn btn-secondary" type="button" data-close-modal="lotDetailsModalBackdrop">Cerrar</button><button class="btn btn-primary" id="saveLotDetails" type="submit">Guardar datos</button></div>
+    </form>
+  </div>
+
+  <div class="modal-backdrop" id="deleteLotModalBackdrop" role="alertdialog" aria-modal="true" aria-labelledby="deleteLotTitle" hidden>
+    <div class="modal">
+      <div class="modal-head"><div><div class="eyebrow">Acción permanente</div><h2 id="deleteLotTitle">Eliminar lote</h2></div><button class="close" type="button" data-close-modal="deleteLotModalBackdrop" aria-label="Cerrar">×</button></div>
+      <p id="deleteLotDescription"></p>
+      <div class="form-actions"><button class="btn btn-secondary" type="button" data-close-modal="deleteLotModalBackdrop">Cancelar</button><button class="btn btn-danger" id="confirmDeleteLot" type="button">Sí, eliminar</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="completeModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="completeModalTitle" hidden>
+    <form class="modal" id="completeForm">
+      <div class="modal-head"><div><div class="eyebrow">Confirmar cierre</div><h2 id="completeModalTitle">Terminar lote</h2></div><button class="close" type="button" data-close-modal="completeModalBackdrop" aria-label="Cerrar">×</button></div>
+      <p id="completeLotDescription"></p>
+      <div class="field"><label for="completedQuantity">Número final de prendas terminadas</label><input id="completedQuantity" type="number" min="0" max="4294967295" step="1" required></div>
+      <div class="form-actions"><button class="btn btn-secondary" type="button" data-close-modal="completeModalBackdrop">Cancelar</button><button class="btn btn-primary" type="submit">Confirmar terminado</button></div>
+    </form>
+  </div>
+
+  <div class="modal-backdrop" id="alertModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="alertModalTitle" hidden>
+    <form class="modal" id="alertForm">
+      <div class="modal-head"><div><div class="eyebrow">Nuevo recordatorio</div><h2 id="alertModalTitle">Crear alerta</h2></div><button class="close" type="button" data-close-modal="alertModalBackdrop" aria-label="Cerrar">×</button></div>
+      <div class="form-grid">
+        <div class="field full"><label for="alertTitle">Título</label><input id="alertTitle" maxlength="140" placeholder="Ej. Confirmar entrega de botones" required></div>
+        <div class="field full"><label for="alertDescription">Descripción</label><textarea id="alertDescription" maxlength="1000" rows="3" placeholder="Añade detalles para recordar qué hay que hacer"></textarea></div>
+        <div class="field full"><label for="alertLot">Número de lote asociado (opcional)</label><select id="alertLot"><option value="">Sin lote asociado</option></select></div>
+      </div>
+      <div class="form-actions"><button class="btn btn-secondary" type="button" data-close-modal="alertModalBackdrop">Cancelar</button><button class="btn btn-primary" type="submit">Guardar alerta</button></div>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

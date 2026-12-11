@@ -1,0 +1,20 @@
+{
+  "name": "costura",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=client",
+    "dev:api": "npm run dev --workspace=server",
+    "build": "npm run build --workspace=client",
+    "start": "npm run start --workspace=server",
+    "test": "node --test client/src/dates.test.js server/src/utils.test.js server/src/auth.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
