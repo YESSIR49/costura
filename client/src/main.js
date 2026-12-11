@@ -344,63 +344,64 @@ function renderChatMessages(messages, errorMessage = '') {
     container.append(item);
   }
 
-  function openChatEdit(messageId) {
-    const message = chatMessages.find(item => item.id === messageId);
-    if (!message || message.deletedAt || message.userId !== currentUser?.id) return;
-    chatEditModal.dataset.messageId = String(message.id);
-    document.getElementById('chatEditText').value = message.text;
-    setModalOpen(chatEditModal, true, 'chatEditText');
-  }
-
-  function openChatDelete(messageId) {
-    const message = chatMessages.find(item => item.id === messageId);
-    if (!message || message.deletedAt) return;
-    chatDeleteModal.dataset.messageId = String(message.id);
-    setModalOpen(chatDeleteModal, true, 'confirmChatDelete');
-  }
-
-  async function confirmChatDelete() {
-    const messageId = Number(chatDeleteModal.dataset.messageId);
-    const button = document.getElementById('confirmChatDelete');
-    if (!messageId) return;
-    button.disabled = true;
-    try {
-      await deleteChatMessage(messageId);
-      setModalOpen(chatDeleteModal, false);
-      await loadChatMessages();
-      showToast('Mensaje eliminado.');
-    } catch (error) {
-      showToast(error.message);
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  function openChatClear() {
-    const lotId = document.getElementById('chatLotSelect').value;
-    const lot = lots.find(item => String(item.id) === lotId);
-    document.getElementById('chatClearDescription').textContent = lot
-      ? `Se eliminarán todos los mensajes del lote #${lot.code}. Cada mensaje quedará marcado como eliminado.`
-      : 'Se eliminarán todos los mensajes de todos los lotes. Cada mensaje quedará marcado como eliminado.';
-    chatClearModal.dataset.lotId = lotId;
-    setModalOpen(chatClearModal, true, 'confirmChatClear');
-  }
-
-  async function confirmChatClear() {
-    const button = document.getElementById('confirmChatClear');
-    button.disabled = true;
-    try {
-      const result = await clearChat(chatClearModal.dataset.lotId || null);
-      setModalOpen(chatClearModal, false);
-      await loadChatMessages();
-      showToast(`${result.deletedCount} ${result.deletedCount === 1 ? 'mensaje eliminado.' : 'mensajes eliminados.'}`);
-    } catch (error) {
-      showToast(error.message);
-    } finally {
-      button.disabled = false;
-    }
-  }
   container.scrollTop = container.scrollHeight;
+}
+
+function openChatEdit(messageId) {
+  const message = chatMessages.find(item => item.id === messageId);
+  if (!message || message.deletedAt || message.userId !== currentUser?.id) return;
+  chatEditModal.dataset.messageId = String(message.id);
+  document.getElementById('chatEditText').value = message.text;
+  setModalOpen(chatEditModal, true, 'chatEditText');
+}
+
+function openChatDelete(messageId) {
+  const message = chatMessages.find(item => item.id === messageId);
+  if (!message || message.deletedAt) return;
+  chatDeleteModal.dataset.messageId = String(message.id);
+  setModalOpen(chatDeleteModal, true, 'confirmChatDelete');
+}
+
+async function confirmChatDelete() {
+  const messageId = Number(chatDeleteModal.dataset.messageId);
+  const button = document.getElementById('confirmChatDelete');
+  if (!messageId) return;
+  button.disabled = true;
+  try {
+    await deleteChatMessage(messageId);
+    setModalOpen(chatDeleteModal, false);
+    await loadChatMessages();
+    showToast('Mensaje eliminado.');
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function openChatClear() {
+  const lotId = document.getElementById('chatLotSelect').value;
+  const lot = lots.find(item => String(item.id) === lotId);
+  document.getElementById('chatClearDescription').textContent = lot
+    ? `Se eliminarán todos los mensajes del lote #${lot.code}. Cada mensaje quedará marcado como eliminado.`
+    : 'Se eliminarán todos los mensajes de todos los lotes. Cada mensaje quedará marcado como eliminado.';
+  chatClearModal.dataset.lotId = lotId;
+  setModalOpen(chatClearModal, true, 'confirmChatClear');
+}
+
+async function confirmChatClear() {
+  const button = document.getElementById('confirmChatClear');
+  button.disabled = true;
+  try {
+    const result = await clearChat(chatClearModal.dataset.lotId || null);
+    setModalOpen(chatClearModal, false);
+    await loadChatMessages();
+    showToast(`${result.deletedCount} ${result.deletedCount === 1 ? 'mensaje eliminado.' : 'mensajes eliminados.'}`);
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function loadChatMessages() {
