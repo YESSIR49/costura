@@ -32,6 +32,15 @@ async function hasColumn(table, column) {
   return rows.length > 0;
 }
 
+async function hasIndex(table, index) {
+  const [rows] = await pool.execute(
+    `SELECT 1 FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA=? AND TABLE_NAME=? AND INDEX_NAME=?`,
+    [config.database.name, table, index],
+  );
+  return rows.length > 0;
+}
+
 export async function ensureWorkflowSchema() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS usuarios (
@@ -102,6 +111,7 @@ export async function ensureWorkflowSchema() {
       archivo_nombre VARCHAR(255) NULL,
       archivo_tipo VARCHAR(100) NULL,
       creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      expires_at DATETIME NULL,
       PRIMARY KEY (id),
       KEY idx_chat_lote_id (lote_id, id),
       CONSTRAINT fk_chat_lote FOREIGN KEY (lote_id) REFERENCES lotes(id)
@@ -110,6 +120,15 @@ export async function ensureWorkflowSchema() {
         ON UPDATE CASCADE ON DELETE CASCADE
     ) ENGINE=InnoDB
   `);
+  if (!await hasColumn('chat_mensajes', 'expires_at')) {
+    await pool.query('ALTER TABLE chat_mensajes ADD COLUMN expires_at DATETIME NULL AFTER creado_en');
+  }
+  if (!await hasIndex('chat_mensajes', 'idx_chat_mensajes_expira')) {
+    await pool.query('ALTER TABLE chat_mensajes ADD INDEX idx_chat_mensajes_expira (expires_at)');
+  }
+  await pool.query(
+    'UPDATE chat_mensajes SET expires_at=DATE_ADD(creado_en, INTERVAL 30 DAY) WHERE expires_at IS NULL',
+  );
   await pool.query(`
     CREATE TABLE IF NOT EXISTS chat_lecturas (
       mensaje_id BIGINT UNSIGNED NOT NULL,

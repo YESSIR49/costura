@@ -194,8 +194,8 @@ router.post('/:lotId/messages', asyncRoute(async (req, res, next) => {
   try {
     await connection.beginTransaction();
     const [result] = await connection.execute(
-      `INSERT INTO chat_mensajes(lote_id,usuario_id,texto,archivo_path,archivo_nombre,archivo_tipo)
-       VALUES(?,?,?,?,?,?)`,
+      `INSERT INTO chat_mensajes(lote_id,usuario_id,texto,archivo_path,archivo_nombre,archivo_tipo,expires_at)
+       VALUES(?,?,?,?,?,?,DATE_ADD(NOW(),INTERVAL 30 DAY))`,
       [
         lotId,
         req.user.id,

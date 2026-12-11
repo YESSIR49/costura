@@ -27,6 +27,8 @@ La aplicación tiene vistas para Resumen, Lotes, Alertas, Chat, Historial, Usuar
 
 El esquema se crea al importar `database/costura.sql`; las tablas de flujo de trabajo y chat también se verifican y actualizan al iniciar la API. Los archivos adjuntos se almacenan en `server/uploads/chat`, por lo que en producción debe conservarse ese directorio junto con la base de datos.
 
+Los mensajes del chat, incluidas las imágenes y los audios, se conservan durante 30 días. Al iniciar la API y cada seis horas, el servidor elimina los mensajes vencidos y sus archivos adjuntos. La fecha de expiración se guarda en `chat_mensajes.expires_at`; los archivos se eliminan del directorio configurado mediante `CHAT_UPLOAD_DIR`. Para conservarlos de forma permanente, usa un volumen persistente y exporta regularmente la base de datos y ese volumen.
+
 ## Desarrollo local con WampServer
 
 Necesitas Node.js 20 o superior, npm y WampServer con MySQL/MariaDB activo.

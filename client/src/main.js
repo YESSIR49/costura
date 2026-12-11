@@ -35,6 +35,12 @@ let selectedLotId = null;
 let chatMessages = [];
 let selectedChatFile = null;
 let audioRecorder = null;
+let audioRecordingStartedAt = 0;
+let audioRecordingTimer = null;
+let audioRecordingCancelled = false;
+let audioRecordingPointerId = null;
+let audioRecordingStartX = 0;
+let selectedChatFileUrl = null;
 let chatRefreshTimer = null;
 let chatUnreadTimer = null;
 let alertsRefreshTimer = null;
@@ -311,20 +317,71 @@ async function loadChatMessages() {
   }
 }
 
-function setChatFile(file) {
-  selectedChatFile = file || null;
-  document.getElementById('chatAttachmentName').textContent = selectedChatFile
-    ? selectedChatFile.name
-    : '';
+function formatFileSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-async function toggleAudioRecording() {
-  const button = document.getElementById('chatRecordAudio');
-  if (audioRecorder?.state === 'recording') {
-    audioRecorder.stop();
-    button.textContent = 'Grabar audio';
-    return;
+function clearChatAttachment() {
+  if (selectedChatFileUrl) {
+    URL.revokeObjectURL(selectedChatFileUrl);
+    selectedChatFileUrl = null;
   }
+  selectedChatFile = null;
+  document.getElementById('chatAttachment').value = '';
+  document.getElementById('chatAttachmentPreview').hidden = true;
+  document.getElementById('chatAttachmentImage').hidden = true;
+  document.getElementById('chatAttachmentAudio').hidden = true;
+  document.getElementById('chatAttachmentImage').removeAttribute('src');
+  document.getElementById('chatAttachmentAudio').removeAttribute('src');
+  document.getElementById('chatAttachmentName').textContent = '';
+  document.getElementById('chatAttachmentSize').textContent = '';
+}
+
+function setChatFile(file) {
+  clearChatAttachment();
+  selectedChatFile = file || null;
+  if (!selectedChatFile) return;
+
+  const preview = document.getElementById('chatAttachmentPreview');
+  const image = document.getElementById('chatAttachmentImage');
+  const audio = document.getElementById('chatAttachmentAudio');
+  selectedChatFileUrl = URL.createObjectURL(selectedChatFile);
+  preview.hidden = false;
+  document.getElementById('chatAttachmentName').textContent = selectedChatFile.name;
+  document.getElementById('chatAttachmentSize').textContent = formatFileSize(selectedChatFile.size);
+  if (selectedChatFile.type.startsWith('image/')) {
+    image.src = selectedChatFileUrl;
+    image.hidden = false;
+  } else {
+    audio.src = selectedChatFileUrl;
+    audio.hidden = false;
+  }
+}
+
+function updateRecordingStatus() {
+  const elapsedSeconds = Math.floor((Date.now() - audioRecordingStartedAt) / 1000);
+  const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+  const seconds = String(elapsedSeconds % 60).padStart(2, '0');
+  document.getElementById('chatRecordStatus').textContent =
+    `Grabando ${minutes}:${seconds} · Arrastra hacia la izquierda para cancelar`;
+}
+
+function stopAudioRecording(cancelled = false) {
+  const button = document.getElementById('chatRecordAudio');
+  if (!audioRecorder || audioRecorder.state !== 'recording') return;
+  audioRecordingCancelled = cancelled;
+  audioRecorder.stop();
+  clearInterval(audioRecordingTimer);
+  audioRecordingTimer = null;
+  button.classList.remove('chat-record-button--recording', 'chat-record-button--cancel');
+  button.querySelector('.chat-record-label').textContent = 'Mantén para grabar';
+  document.getElementById('chatRecordStatus').hidden = true;
+}
+
+async function startAudioRecording(event) {
+  if (audioRecorder?.state === 'recording') return;
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
     showToast('Este dispositivo o navegador no permite grabar audio aquí. Adjunta un archivo de audio.');
     return;
@@ -333,20 +390,49 @@ async function toggleAudioRecording() {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     audioRecorder = new MediaRecorder(stream);
     const chunks = [];
+    audioRecordingPointerId = event.pointerId;
+    audioRecordingStartX = event.clientX;
+    audioRecordingCancelled = false;
+    audioRecordingStartedAt = Date.now();
     audioRecorder.addEventListener('dataavailable', event => {
       if (event.data.size) chunks.push(event.data);
     });
     audioRecorder.addEventListener('stop', () => {
       stream.getTracks().forEach(track => track.stop());
       const type = audioRecorder.mimeType?.split(';')[0] || 'audio/webm';
-      setChatFile(new File(chunks, `audio-${Date.now()}.webm`, { type }));
+      if (!audioRecordingCancelled) {
+        const extension = type.includes('mp4') ? 'mp4' : type.includes('ogg') ? 'ogg' : 'webm';
+        setChatFile(new File(chunks, `audio-${Date.now()}.${extension}`, { type }));
+      }
       audioRecorder = null;
+      audioRecordingPointerId = null;
     }, { once: true });
     audioRecorder.start();
-    button.textContent = 'Detener grabación';
+    const button = document.getElementById('chatRecordAudio');
+    if (event.pointerId >= 0) button.setPointerCapture?.(event.pointerId);
+    button.classList.add('chat-record-button--recording');
+    button.querySelector('.chat-record-label').textContent = 'Suelta para enviar';
+    document.getElementById('chatRecordStatus').hidden = false;
+    updateRecordingStatus();
+    audioRecordingTimer = setInterval(updateRecordingStatus, 1000);
   } catch (error) {
     showToast(`No se pudo iniciar la grabación: ${error.message}`);
   }
+}
+
+function moveAudioRecording(event) {
+  if (!audioRecorder || audioRecorder.state !== 'recording' || event.pointerId !== audioRecordingPointerId) return;
+  const cancelled = event.clientX - audioRecordingStartX <= -80;
+  document.getElementById('chatRecordAudio').classList.toggle('chat-record-button--cancel', cancelled);
+  document.getElementById('chatRecordStatus').textContent = cancelled
+    ? 'Suéltalo para cancelar'
+    : `Grabando ${document.getElementById('chatRecordStatus').textContent.split(' · ')[0].replace('Grabando ', '')} · Arrastra hacia la izquierda para cancelar`;
+}
+
+function finishAudioRecording(event) {
+  if (!audioRecorder || event.pointerId !== audioRecordingPointerId) return;
+  const cancelled = event.clientX - audioRecordingStartX <= -80;
+  stopAudioRecording(cancelled);
 }
 
 function showView(route) {
@@ -681,7 +767,32 @@ document.getElementById('chatLotSelect').addEventListener('change', loadChatMess
 document.getElementById('chatAttachment').addEventListener('change', event => {
   setChatFile(event.target.files?.[0]);
 });
-document.getElementById('chatRecordAudio').addEventListener('click', toggleAudioRecording);
+document.getElementById('chatRemoveAttachment').addEventListener('click', clearChatAttachment);
+const chatRecordButton = document.getElementById('chatRecordAudio');
+chatRecordButton.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  startAudioRecording(event);
+});
+chatRecordButton.addEventListener('pointermove', moveAudioRecording);
+chatRecordButton.addEventListener('pointerup', finishAudioRecording);
+chatRecordButton.addEventListener('pointercancel', event => finishAudioRecording({
+  pointerId: event.pointerId,
+  clientX: -Infinity,
+}));
+chatRecordButton.addEventListener('click', event => event.preventDefault());
+chatRecordButton.addEventListener('keydown', event => {
+  if ((event.key === 'Enter' || event.key === ' ') && !audioRecorder) {
+    event.preventDefault();
+    startAudioRecording({ pointerId: -1, clientX: 0 });
+  }
+});
+chatRecordButton.addEventListener('keyup', event => {
+  if ((event.key === 'Enter' || event.key === ' ') && audioRecorder) {
+    event.preventDefault();
+    stopAudioRecording(false);
+  }
+});
 document.getElementById('chatForm').addEventListener('submit', async event => {
   event.preventDefault();
   const lotId = document.getElementById('chatLotSelect').value;
@@ -703,7 +814,7 @@ document.getElementById('chatForm').addEventListener('submit', async event => {
     await sendChatMessage(lotId, formData);
     document.getElementById('chatText').value = '';
     document.getElementById('chatAttachment').value = '';
-    setChatFile(null);
+    clearChatAttachment();
     await loadChatMessages();
   } catch (error) {
     showToast(error.message);

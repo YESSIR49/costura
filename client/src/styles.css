@@ -233,13 +233,25 @@ textarea{font:inherit;resize:vertical}
 .chat-image{display:block;max-width:min(100%,360px);max-height:360px;margin-top:9px;border-radius:9px;object-fit:contain}
 .chat-image-fallback{display:inline-block;margin-top:9px;color:var(--wine);font-size:12px}
 .chat-message audio{display:block;width:min(300px,100%);margin-top:9px}
-.chat-composer{display:grid;gap:8px;padding:14px 18px}
+.chat-composer{display:grid;gap:10px;padding:14px 18px}
+.chat-composer-main{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:end;gap:9px}
 .chat-text-label{font-size:12px;font-weight:800;color:var(--muted)}
-.chat-composer textarea{width:100%;min-height:48px;max-height:180px;resize:vertical;padding:11px;border:1px solid var(--line);border-radius:9px;font:inherit}
-.chat-composer-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.chat-composer-actions .btn{padding:9px 12px;font-size:12px}
-.chat-attachment-name{min-height:0;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
-.chat-attachment-name:empty{display:none}
+.chat-text-area{display:grid;gap:5px;min-width:0}
+.chat-composer textarea{width:100%;min-height:48px;max-height:180px;resize:none;padding:11px;border:1px solid var(--line);border-radius:9px;font:inherit}
+.chat-attach{height:48px;padding:0 14px}
+.chat-record-button{height:48px;min-width:145px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--wine);font-weight:800;touch-action:none;user-select:none}
+.chat-record-button--recording{border-color:var(--red);background:#FFF1F1;color:var(--red);animation:record-pulse 1.2s ease-in-out infinite}
+.chat-record-button--cancel{border-color:var(--muted);background:#F2ECE5;color:var(--muted)}
+.chat-record-icon{margin-right:5px}
+.chat-record-status{padding:9px 12px;border-radius:9px;background:#FFF1F1;color:var(--red);font-size:12px;font-weight:800;text-align:center}
+.chat-attachment-preview{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px;border:1px solid var(--line);border-radius:11px;background:#FFFCF8}
+.chat-attachment-preview img{width:72px;height:72px;border-radius:8px;object-fit:cover}
+.chat-attachment-preview audio{width:min(280px,100%)}
+.chat-attachment-details{display:grid;gap:4px;min-width:0}
+.chat-attachment-details strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.chat-attachment-details span{color:var(--muted);font-size:11px}
+.chat-remove-attachment{width:34px;height:34px;border:0;border-radius:50%;background:var(--soft-wine);color:var(--wine);font-size:20px}
+@keyframes record-pulse{50%{box-shadow:0 0 0 5px #A4434322}}
 @media(max-width:1100px){.completed-stat{grid-row:auto}}
 @media(max-width:1100px){.worker-dashboard #dashboardContent{grid-template-columns:1fr}.worker-dashboard #dashboardStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.user-list-item{align-items:flex-start;flex-direction:column}.user-list-controls{width:100%;flex-wrap:wrap}.user-list-controls .btn{flex:1}.user-role-select{flex:1}.completed-lot-list{max-height:130px}.session-bar{margin-bottom:20px}.session-identity{font-size:11px}.session-logo{width:48px;height:48px}.profile-username{max-width:120px;overflow-wrap:anywhere}}
@@ -265,7 +277,13 @@ textarea{font:inherit;resize:vertical}
   .chat-message-meta{flex-direction:column;gap:3px}
   .chat-composer{padding:12px}
   .chat-lot-select{max-width:55%;font-size:12px}
-  .chat-composer-actions .btn{flex:1}
+  .chat-composer-main{grid-template-columns:auto minmax(0,1fr) auto}
+  .chat-text-area{grid-column:1/-1;grid-row:1}
+  .chat-attach{grid-column:1;grid-row:2}
+  .chat-record-button{grid-column:2;grid-row:2;min-width:0}
+  .chat-send-button{grid-column:3;grid-row:2}
+  .chat-attachment-preview{grid-template-columns:60px minmax(0,1fr) auto}
+  .chat-attachment-preview img{width:60px;height:60px}
   .page-heading{align-items:flex-start;flex-direction:column}
   .page-heading .btn{width:100%}
   .overview-lot-list{padding-right:12px;padding-left:12px}

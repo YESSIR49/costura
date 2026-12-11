@@ -70,8 +70,10 @@ CREATE TABLE IF NOT EXISTS chat_mensajes (
   archivo_nombre VARCHAR(255) NULL,
   archivo_tipo VARCHAR(100) NULL,
   creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at DATETIME NULL,
   PRIMARY KEY (id),
   KEY idx_chat_lote_id (lote_id, id),
+  KEY idx_chat_mensajes_expira (expires_at),
   CONSTRAINT fk_chat_lote FOREIGN KEY (lote_id) REFERENCES lotes(id)
     ON UPDATE CASCADE ON DELETE CASCADE,
   CONSTRAINT fk_chat_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id)

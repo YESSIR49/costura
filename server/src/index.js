@@ -1,11 +1,14 @@
 import app from './app.js';
 import { ensureInitialAccounts } from './bootstrap.js';
+import { deleteExpiredChatMessages, startChatRetention } from './chatRetention.js';
 import { config } from './config.js';
 import { ensureWorkflowSchema, pool, verifyDatabase } from './database.js';
 
 async function start() {
   await verifyDatabase();
   await ensureWorkflowSchema();
+  await deleteExpiredChatMessages();
+  startChatRetention();
   await ensureInitialAccounts();
   console.log(`Base de datos ${config.database.name} conectada.`);
 

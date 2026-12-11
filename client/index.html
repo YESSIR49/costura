@@ -97,15 +97,29 @@
           <div class="panel-head"><div><h2 class="panel-title">Chat por lote</h2><div class="panel-caption">Mensajes y archivos del equipo asignado</div></div><select class="search chat-lot-select" id="chatLotSelect" aria-label="Seleccionar lote"></select></div>
           <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
           <form class="chat-composer" id="chatForm">
-            <label class="chat-text-label" for="chatText">Mensaje</label>
-            <textarea id="chatText" maxlength="2000" placeholder="Escribe un mensaje…" rows="2"></textarea>
-            <div class="chat-composer-actions">
-              <label class="chat-attach btn btn-secondary" for="chatAttachment">📎 Foto o audio</label>
+            <div class="chat-composer-main">
+              <label class="chat-attach btn btn-secondary" for="chatAttachment" title="Adjuntar foto o audio">📎<span class="visually-hidden">Adjuntar foto o audio</span></label>
               <input id="chatAttachment" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,audio/*" hidden>
-              <button class="btn btn-secondary" id="chatRecordAudio" type="button">Grabar audio</button>
-              <button class="btn btn-primary" id="chatSendButton" type="submit">Enviar</button>
+              <div class="chat-text-area">
+                <label class="chat-text-label" for="chatText">Mensaje</label>
+                <textarea id="chatText" maxlength="2000" placeholder="Escribe un mensaje…" rows="2"></textarea>
+              </div>
+              <button class="chat-record-button" id="chatRecordAudio" type="button" aria-label="Mantén pulsado para grabar audio">
+                <span class="chat-record-icon" aria-hidden="true">🎙</span>
+                <span class="chat-record-label">Mantén para grabar</span>
+              </button>
+              <button class="btn btn-primary chat-send-button" id="chatSendButton" type="submit">Enviar</button>
             </div>
-            <div class="chat-attachment-name" id="chatAttachmentName" aria-live="polite"></div>
+            <div class="chat-record-status" id="chatRecordStatus" aria-live="polite" hidden></div>
+            <div class="chat-attachment-preview" id="chatAttachmentPreview" hidden>
+              <img id="chatAttachmentImage" alt="Vista previa de la imagen seleccionada">
+              <audio id="chatAttachmentAudio" controls preload="metadata"></audio>
+              <div class="chat-attachment-details">
+                <strong id="chatAttachmentName"></strong>
+                <span id="chatAttachmentSize"></span>
+              </div>
+              <button class="chat-remove-attachment" id="chatRemoveAttachment" type="button" aria-label="Quitar archivo adjunto">×</button>
+            </div>
           </form>
         </article>
       </section>
