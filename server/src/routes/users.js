@@ -9,10 +9,12 @@ router.use(requireAuth);
 router.get('/', asyncRoute(async (req, res) => {
   const [rows] = req.user.role === 'trabajador'
     ? await pool.execute(
-      "SELECT id, usuario AS username, rol AS role FROM usuarios WHERE rol='trabajador' ORDER BY usuario",
+      "SELECT id, usuario AS username, rol AS role FROM usuarios WHERE rol='trabajador' AND id<>? ORDER BY usuario",
+      [req.user.id],
     )
     : await pool.execute(
-      "SELECT id, usuario AS username, rol AS role FROM usuarios WHERE rol IN ('trabajador','gerente') ORDER BY usuario",
+      "SELECT id, usuario AS username, rol AS role FROM usuarios WHERE rol IN ('trabajador','gerente') AND id<>? ORDER BY usuario",
+      [req.user.id],
     );
   res.json(rows.map(row => ({ ...row, id: Number(row.id) })));
 }));
