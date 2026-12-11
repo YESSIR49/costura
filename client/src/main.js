@@ -102,17 +102,34 @@ function refreshLots() {
   updateChatLotOptions();
 }
 
+function setLotDetailLine(element, details) {
+  element.replaceChildren();
+  details.forEach(({ label, value }, index) => {
+    if (index) element.append(document.createTextNode(' · '));
+    const labelElement = document.createElement('strong');
+    labelElement.textContent = `${label}:`;
+    const valueElement = document.createElement('span');
+    valueElement.textContent = String(value);
+    element.append(labelElement, document.createTextNode(' '), valueElement);
+  });
+}
+
 function openLotDetails(lotId) {
   const lot = lots.find(item => item.id === lotId);
   if (!lot || !['admin', 'gerente', 'trabajador'].includes(currentUser?.role)) return;
   const modal = lotDetailsModal;
   modal.dataset.lotId = String(lot.id);
   document.getElementById('lotDetailsTitle').textContent = `Lote #${lot.code} · ${lot.model || 'Modelo pendiente'}`;
-  document.getElementById('lotDetailsMetadata').textContent =
-    `Estado: ${lot.status === 'En proceso' ? 'En confección' : lot.status} · Cantidad: ${lot.quantity ?? 'Pendiente'} · Fecha de ingreso: ${lot.receivedDate}`;
+  setLotDetailLine(document.getElementById('lotDetailsMetadata'), [
+    { label: 'Estado', value: lot.status === 'En proceso' ? 'En confección' : lot.status },
+    { label: 'Cantidad', value: lot.quantity ?? 'Pendiente' },
+    { label: 'Fecha de ingreso', value: lot.receivedDate },
+  ]);
   const teamNames = (lot.assignedWorkers || []).map(worker => worker.username).join(', ');
-  document.getElementById('lotDetailsTeam').textContent =
-    `Encargado: ${lot.intermediary || 'Sin asignar'}${teamNames ? ` · Equipo: ${teamNames}` : ''}`;
+  setLotDetailLine(document.getElementById('lotDetailsTeam'), [
+    { label: 'Encargado', value: lot.intermediary || 'Sin asignar' },
+    ...(teamNames ? [{ label: 'Equipo', value: teamNames }] : []),
+  ]);
   const modelField = document.getElementById('adminLotModelField');
   const quantityField = document.getElementById('adminLotQuantityField');
   const detailsMessage = document.getElementById('lotDetailsMessage');
@@ -125,12 +142,15 @@ function openLotDetails(lotId) {
   quantityField.hidden = !canFillDetails || !quantityMissing;
   document.getElementById('adminLotModel').value = '';
   document.getElementById('adminLotQuantity').value = '';
-  detailsMessage.textContent = pending
-    ? `Datos pendientes: ${[
-      modelMissing && 'modelo de prenda',
-      quantityMissing && 'cantidad de prendas',
-    ].filter(Boolean).join(' y ') || 'ninguno; falta que el trabajador los confirme'}.`
-    : `Avance reportado: ${lot.completedQuantity}/${lot.quantity ?? '—'} prendas.`;
+  setLotDetailLine(detailsMessage, [{
+    label: pending ? 'Datos pendientes' : 'Avance reportado',
+    value: pending
+      ? `${[
+        modelMissing && 'modelo de prenda',
+        quantityMissing && 'cantidad de prendas',
+      ].filter(Boolean).join(' y ') || 'ninguno; falta que el trabajador los confirme'}.`
+      : `${lot.completedQuantity}/${lot.quantity ?? '—'} prendas.`,
+  }]);
   saveButton.hidden = !canFillDetails || (!modelMissing && !quantityMissing);
   document.getElementById('lotDetailsProgress').textContent = lot.status === 'En proceso'
     ? `Progreso registrado: ${lot.completedQuantity}/${lot.quantity ?? '—'} prendas`
