@@ -103,6 +103,7 @@ function refreshLots() {
 }
 
 function setLotDetailLine(element, details) {
+  element.classList.add('lot-detail-line');
   element.replaceChildren();
   details.forEach(({ label, value }, index) => {
     if (index) element.append(document.createTextNode(' · '));
