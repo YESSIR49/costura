@@ -50,7 +50,10 @@ if (config.isProduction) {
       if (path.basename(filePath) === 'index.html') response.setHeader('Cache-Control', 'no-cache');
     },
   }));
-  app.get('*', (_req, res) => res.sendFile(path.join(clientDirectory, 'index.html')));
+  app.get('*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(clientDirectory, 'index.html'));
+  });
 }
 
 app.use((error, _req, res, next) => {
