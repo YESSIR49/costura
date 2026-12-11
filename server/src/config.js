@@ -8,6 +8,7 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 dotenv.config({ path: path.join(projectRoot, '.env') });
 
 const isProduction = process.env.NODE_ENV === 'production';
+const databaseHost = isProduction ? required('DB_HOST') : process.env.DB_HOST || '127.0.0.1';
 
 function required(name) {
   const value = process.env[name]?.trim();
@@ -33,7 +34,9 @@ if (isProduction && databaseUser.toLowerCase() === 'root') {
 function databaseSslCa() {
   const value = process.env.DB_SSL_CA?.trim();
   if (!value) {
-    if (isProduction) throw new Error('Configura DB_SSL_CA con el certificado CA de MySQL para producción.');
+    if (isProduction && !databaseHost.endsWith('.railway.internal')) {
+      throw new Error('Configura DB_SSL_CA con el certificado CA de MySQL para producción.');
+    }
     return null;
   }
   if (value.includes('-----BEGIN CERTIFICATE-----')) return value;
@@ -51,7 +54,7 @@ export const config = Object.freeze({
   port: positiveInteger('PORT', 3001),
   isProduction,
   database: Object.freeze({
-    host: isProduction ? required('DB_HOST') : process.env.DB_HOST || '127.0.0.1',
+    host: databaseHost,
     port: positiveInteger('DB_PORT', 3306),
     user: databaseUser,
     password: isProduction ? required('DB_PASSWORD') : process.env.DB_PASSWORD || '',
