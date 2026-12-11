@@ -30,7 +30,7 @@ const allowedMediaTypes = new Set([
   'audio/x-m4a',
   'audio/x-wav',
 ]);
-const messageQuery = `SELECT m.id,m.lote_id,m.usuario_id,m.texto,m.archivo_path,m.archivo_nombre,m.archivo_tipo,m.creado_en,
+const messageQuery = `SELECT m.id,m.lote_id,m.usuario_id,m.texto,m.archivo_path,m.archivo_nombre,m.archivo_tipo,m.creado_en,m.edited_at,m.deleted_at,
     u.usuario AS username,l.codigo AS codigo_lote
   FROM chat_mensajes m
   JOIN usuarios u ON u.id=m.usuario_id
@@ -106,7 +106,38 @@ function mapMessage(row) {
     mediaType: row.archivo_tipo,
     mediaUrl: row.archivo_path ? `/api/chat/messages/${row.id}/media` : null,
     createdAt: row.creado_en,
+    editedAt: row.edited_at,
+    deletedAt: row.deleted_at,
   };
+}
+
+async function findMessage(id) {
+  const [rows] = await pool.execute(
+    `${messageQuery} WHERE m.id=?`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+async function markMessagesDeleted(rows) {
+  let deletedCount = 0;
+  for (const row of rows) {
+    const [result] = await pool.execute(
+      `UPDATE chat_mensajes SET texto=NULL,archivo_path=NULL,archivo_nombre=NULL,
+       archivo_tipo=NULL,deleted_at=NOW() WHERE id=? AND deleted_at IS NULL`,
+      [row.id],
+    );
+    if (!result.affectedRows) continue;
+    deletedCount += Number(result.affectedRows);
+    if (row.archivo_path) {
+      try {
+        await deleteChatFiles([row.archivo_path]);
+      } catch (error) {
+        console.error(`No se pudo eliminar el archivo del mensaje ${row.id}:`, error);
+      }
+    }
+  }
+  return deletedCount;
 }
 
 router.use(requireAuth);
@@ -149,7 +180,7 @@ router.get('/unread', asyncRoute(async (req, res) => {
       `SELECT m.lote_id,l.codigo AS codigo_lote,COUNT(*) AS unread_count
        FROM chat_mensajes m JOIN lotes l ON l.id=m.lote_id
        LEFT JOIN chat_lecturas cl ON cl.mensaje_id=m.id AND cl.usuario_id=?
-       WHERE m.usuario_id<>? AND cl.mensaje_id IS NULL
+       WHERE m.usuario_id<>? AND m.deleted_at IS NULL AND cl.mensaje_id IS NULL
        GROUP BY m.lote_id,l.codigo`,
       [req.user.id, req.user.id],
     )
@@ -157,7 +188,7 @@ router.get('/unread', asyncRoute(async (req, res) => {
       `SELECT m.lote_id,l.codigo AS codigo_lote,COUNT(*) AS unread_count
        FROM chat_mensajes m JOIN lotes l ON l.id=m.lote_id
        LEFT JOIN chat_lecturas cl ON cl.mensaje_id=m.id AND cl.usuario_id=?
-       WHERE m.usuario_id<>? AND cl.mensaje_id IS NULL AND (
+       WHERE m.usuario_id<>? AND m.deleted_at IS NULL AND cl.mensaje_id IS NULL AND (
          l.encargado_id=? OR EXISTS (
            SELECT 1 FROM lote_trabajadores lt
            WHERE lt.lote_id=l.id AND lt.usuario_id=?
@@ -252,6 +283,77 @@ router.get('/messages/:id/media', asyncRoute(async (req, res, next) => {
       if (error) next(error);
     },
   );
+}));
+
+router.patch('/messages/:id', asyncRoute(async (req, res) => {
+  const { id } = req.params;
+  if (!isDatabaseId(id)) return res.status(400).json({ error: 'Identificador de mensaje no válido.' });
+  const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  if (!text) return res.status(400).json({ error: 'El mensaje editado no puede estar vacío.' });
+  if (text.length > 2000) return res.status(400).json({ error: 'El mensaje no puede superar los 2000 caracteres.' });
+
+  const message = await findMessage(id);
+  if (!message) return res.status(404).json({ error: 'Mensaje no encontrado.' });
+  if (message.deleted_at) return res.status(409).json({ error: 'No puedes editar un mensaje eliminado.' });
+  if (req.user.role !== 'trabajador') {
+    return res.status(403).json({ error: 'Solo los trabajadores pueden editar sus mensajes.' });
+  }
+  if (Number(message.usuario_id) !== req.user.id) {
+    return res.status(403).json({ error: 'Solo puedes editar tus propios mensajes.' });
+  }
+  if (!await findAccessibleLot(message.lote_id, req.user)) {
+    return res.status(404).json({ error: 'Mensaje no encontrado.' });
+  }
+
+  await pool.execute(
+    'UPDATE chat_mensajes SET texto=?,edited_at=NOW() WHERE id=? AND deleted_at IS NULL',
+    [text, id],
+  );
+  const updated = await findMessage(id);
+  res.json(mapMessage(updated));
+}));
+
+router.delete('/messages', asyncRoute(async (req, res) => {
+  if (!['admin', 'gerente'].includes(req.user.role)) {
+    return res.status(403).json({ error: 'Solo un administrador o gerente puede vaciar el chat.' });
+  }
+  const [rows] = await pool.execute(
+    'SELECT id,archivo_path FROM chat_mensajes WHERE deleted_at IS NULL',
+  );
+  const deletedCount = await markMessagesDeleted(rows);
+  res.json({ deletedCount });
+}));
+
+router.delete('/:lotId/messages', asyncRoute(async (req, res) => {
+  if (!['admin', 'gerente'].includes(req.user.role)) {
+    return res.status(403).json({ error: 'Solo un administrador o gerente puede vaciar el chat.' });
+  }
+  const { lotId } = req.params;
+  if (!isDatabaseId(lotId)) return res.status(400).json({ error: 'Identificador de lote no válido.' });
+  if (!await findAccessibleLot(lotId, req.user)) return res.status(404).json({ error: 'Lote no encontrado.' });
+  const [rows] = await pool.execute(
+    'SELECT id,archivo_path FROM chat_mensajes WHERE lote_id=? AND deleted_at IS NULL',
+    [lotId],
+  );
+  const deletedCount = await markMessagesDeleted(rows);
+  res.json({ deletedCount });
+}));
+
+router.delete('/messages/:id', asyncRoute(async (req, res) => {
+  const { id } = req.params;
+  if (!isDatabaseId(id)) return res.status(400).json({ error: 'Identificador de mensaje no válido.' });
+  const message = await findMessage(id);
+  if (!message) return res.status(404).json({ error: 'Mensaje no encontrado.' });
+  if (message.deleted_at) return res.status(409).json({ error: 'El mensaje ya fue eliminado.' });
+  const canDelete = ['admin', 'gerente'].includes(req.user.role)
+    || Number(message.usuario_id) === req.user.id;
+  if (!canDelete) return res.status(403).json({ error: 'No puedes eliminar este mensaje.' });
+  if (!await findAccessibleLot(message.lote_id, req.user)) {
+    return res.status(404).json({ error: 'Mensaje no encontrado.' });
+  }
+
+  const deletedCount = await markMessagesDeleted([message]);
+  res.json({ deletedCount });
 }));
 
 export default router;

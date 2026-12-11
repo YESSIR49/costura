@@ -29,6 +29,8 @@ El esquema se crea al importar `database/costura.sql`; las tablas de flujo de tr
 
 Los mensajes del chat, incluidas las imágenes y los audios, se conservan durante 30 días. Al iniciar la API y cada seis horas, el servidor elimina los mensajes vencidos y sus archivos adjuntos. La fecha de expiración se guarda en `chat_mensajes.expires_at`; los archivos se eliminan del directorio configurado mediante `CHAT_UPLOAD_DIR`. Para conservarlos de forma permanente, usa un volumen persistente y exporta regularmente la base de datos y ese volumen.
 
+Los trabajadores pueden editar o eliminar sus propios mensajes. Los mensajes editados muestran la etiqueta `editado`; los eliminados permanecen como marcadores visibles con el texto `Mensaje eliminado`. Los administradores y gerentes pueden eliminar mensajes individuales y vaciar el chat de un lote o de todos los lotes.
+
 ## Desarrollo local con WampServer
 
 Necesitas Node.js 20 o superior, npm y WampServer con MySQL/MariaDB activo.

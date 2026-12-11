@@ -5,6 +5,8 @@ import {
   completeLotDetails,
   createAlert,
   createLot,
+  clearChat,
+  deleteChatMessage,
   deleteUser,
   deleteAlert,
   deleteLot,
@@ -15,6 +17,7 @@ import {
   getHistory,
   getLots,
   getUsers,
+  editChatMessage,
   login,
   logout,
   registerUser,
@@ -53,6 +56,9 @@ const alertModal = document.getElementById('alertModalBackdrop');
 const completeModal = document.getElementById('completeModalBackdrop');
 const lotDetailsModal = document.getElementById('lotDetailsModalBackdrop');
 const deleteLotModal = document.getElementById('deleteLotModalBackdrop');
+const chatEditModal = document.getElementById('chatEditModalBackdrop');
+const chatDeleteModal = document.getElementById('chatDeleteModalBackdrop');
+const chatClearModal = document.getElementById('chatClearModalBackdrop');
 const lotForm = document.getElementById('lotForm');
 const alertForm = document.getElementById('alertForm');
 const completeForm = document.getElementById('completeForm');
@@ -267,6 +273,15 @@ function renderChatMessages(messages, errorMessage = '') {
     meta.append(author, detail);
     item.append(meta);
 
+    if (message.deletedAt) {
+      const deleted = document.createElement('p');
+      deleted.className = 'chat-message-text chat-message--deleted';
+      deleted.textContent = 'Mensaje eliminado';
+      item.append(deleted);
+      container.append(item);
+      continue;
+    }
+
     if (message.text) {
       const text = document.createElement('p');
       text.className = 'chat-message-text';
@@ -296,7 +311,94 @@ function renderChatMessages(messages, errorMessage = '') {
       audio.src = message.mediaUrl;
       item.append(audio);
     }
+    const canEdit = currentUser?.role === 'trabajador' && message.userId === currentUser.id;
+    const canDelete = ['admin', 'gerente'].includes(currentUser?.role)
+      || message.userId === currentUser?.id;
+    if (canEdit || canDelete) {
+      const actions = document.createElement('div');
+      actions.className = 'chat-message-actions';
+      if (canEdit) {
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'chat-message-action';
+        edit.dataset.editChatMessage = String(message.id);
+        edit.textContent = 'Editar';
+        actions.append(edit);
+      }
+      if (canDelete) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'chat-message-action';
+        remove.dataset.deleteChatMessage = String(message.id);
+        remove.textContent = 'Eliminar';
+        actions.append(remove);
+      }
+      item.append(actions);
+    }
+    if (message.editedAt) {
+      const edited = document.createElement('span');
+      edited.className = 'chat-message-edited';
+      edited.textContent = 'editado';
+      item.append(edited);
+    }
     container.append(item);
+  }
+
+  function openChatEdit(messageId) {
+    const message = chatMessages.find(item => item.id === messageId);
+    if (!message || message.deletedAt || message.userId !== currentUser?.id) return;
+    chatEditModal.dataset.messageId = String(message.id);
+    document.getElementById('chatEditText').value = message.text;
+    setModalOpen(chatEditModal, true, 'chatEditText');
+  }
+
+  function openChatDelete(messageId) {
+    const message = chatMessages.find(item => item.id === messageId);
+    if (!message || message.deletedAt) return;
+    chatDeleteModal.dataset.messageId = String(message.id);
+    setModalOpen(chatDeleteModal, true, 'confirmChatDelete');
+  }
+
+  async function confirmChatDelete() {
+    const messageId = Number(chatDeleteModal.dataset.messageId);
+    const button = document.getElementById('confirmChatDelete');
+    if (!messageId) return;
+    button.disabled = true;
+    try {
+      await deleteChatMessage(messageId);
+      setModalOpen(chatDeleteModal, false);
+      await loadChatMessages();
+      showToast('Mensaje eliminado.');
+    } catch (error) {
+      showToast(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function openChatClear() {
+    const lotId = document.getElementById('chatLotSelect').value;
+    const lot = lots.find(item => String(item.id) === lotId);
+    document.getElementById('chatClearDescription').textContent = lot
+      ? `Se eliminarán todos los mensajes del lote #${lot.code}. Cada mensaje quedará marcado como eliminado.`
+      : 'Se eliminarán todos los mensajes de todos los lotes. Cada mensaje quedará marcado como eliminado.';
+    chatClearModal.dataset.lotId = lotId;
+    setModalOpen(chatClearModal, true, 'confirmChatClear');
+  }
+
+  async function confirmChatClear() {
+    const button = document.getElementById('confirmChatClear');
+    button.disabled = true;
+    try {
+      const result = await clearChat(chatClearModal.dataset.lotId || null);
+      setModalOpen(chatClearModal, false);
+      await loadChatMessages();
+      showToast(`${result.deletedCount} ${result.deletedCount === 1 ? 'mensaje eliminado.' : 'mensajes eliminados.'}`);
+    } catch (error) {
+      showToast(error.message);
+    } finally {
+      button.disabled = false;
+    }
   }
   container.scrollTop = container.scrollHeight;
 }
@@ -734,6 +836,9 @@ for (const modal of [
   completeModal,
   lotDetailsModal,
   deleteLotModal,
+  chatEditModal,
+  chatDeleteModal,
+  chatClearModal,
 ]) {
   modal.addEventListener('click', event => {
     if (event.target === modal) setModalOpen(modal, false);
@@ -764,6 +869,30 @@ document.getElementById('pendingLotList').addEventListener('click', event => {
   if (button) openLotDetails(Number(button.dataset.openLot));
 });
 document.getElementById('chatLotSelect').addEventListener('change', loadChatMessages);
+document.getElementById('clearChatButton').addEventListener('click', openChatClear);
+document.getElementById('confirmChatDelete').addEventListener('click', confirmChatDelete);
+document.getElementById('confirmChatClear').addEventListener('click', confirmChatClear);
+document.getElementById('chatMessages').addEventListener('click', event => {
+  const editButton = event.target.closest('[data-edit-chat-message]');
+  const deleteButton = event.target.closest('[data-delete-chat-message]');
+  if (editButton) openChatEdit(Number(editButton.dataset.editChatMessage));
+  if (deleteButton) openChatDelete(Number(deleteButton.dataset.deleteChatMessage));
+});
+document.getElementById('chatEditForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    await editChatMessage(Number(chatEditModal.dataset.messageId), document.getElementById('chatEditText').value);
+    setModalOpen(chatEditModal, false);
+    await loadChatMessages();
+    showToast('Mensaje editado.');
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
 document.getElementById('chatAttachment').addEventListener('change', event => {
   setChatFile(event.target.files?.[0]);
 });
@@ -1018,11 +1147,35 @@ registerForm.addEventListener('submit', async event => {
   button.disabled = true;
   const errorElement = document.getElementById('registerError');
   errorElement.hidden = true;
+  const password = document.getElementById('registerPassword').value;
+  const confirmation = document.getElementById('registerPasswordConfirm').value;
+  if (password !== confirmation) {
+    errorElement.textContent = 'La contraseña y su confirmación no coinciden.';
+    errorElement.hidden = false;
+    button.disabled = false;
+    return;
+  }
   try {
     const user = await registerUser({
       username: document.getElementById('registerUsername').value.trim(),
-      password: document.getElementById('registerPassword').value,
+      password,
+      confirmPassword: confirmation,
     });
+
+    function updateRegisterPasswordMatch() {
+      const password = document.getElementById('registerPassword').value;
+      const confirmation = document.getElementById('registerPasswordConfirm').value;
+      const status = document.getElementById('registerPasswordMatch');
+      status.hidden = !password || !confirmation;
+      status.textContent = password === confirmation
+        ? 'Las contraseñas coinciden.'
+        : 'Las contraseñas no coinciden.';
+      status.classList.toggle('form-error', password !== confirmation);
+      status.classList.toggle('form-success', password === confirmation);
+    }
+
+    document.getElementById('registerPassword').addEventListener('input', updateRegisterPasswordMatch);
+    document.getElementById('registerPasswordConfirm').addEventListener('input', updateRegisterPasswordMatch);
     registerForm.reset();
     registerForm.hidden = true;
     loginForm.hidden = false;

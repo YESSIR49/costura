@@ -25,6 +25,8 @@
         <p>El registro público crea cuentas de trabajador. Un administrador puede cambiar el rol después.</p>
         <div class="field"><label for="registerUsername">Usuario</label><input id="registerUsername" autocomplete="username" required maxlength="60"></div>
         <div class="field"><label for="registerPassword">Contraseña (mínimo 12 caracteres)</label><input id="registerPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></div>
+        <div class="field"><label for="registerPasswordConfirm">Confirmar contraseña</label><input id="registerPasswordConfirm" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></div>
+        <p class="form-success" id="registerPasswordMatch" role="status" hidden></p>
         <p class="form-error" id="registerError" role="alert" hidden></p>
         <button class="btn btn-primary" type="submit">Registrarme como trabajador</button>
         <button class="text-link" id="showLoginButton" type="button">Volver a iniciar sesión</button>
@@ -94,7 +96,7 @@
 
       <section class="app-view" id="view-chat" data-view="chat" hidden>
         <article class="panel chat-panel">
-          <div class="panel-head"><div><h2 class="panel-title">Chat por lote</h2><div class="panel-caption">Mensajes y archivos del equipo asignado</div></div><select class="search chat-lot-select" id="chatLotSelect" aria-label="Seleccionar lote"></select></div>
+          <div class="panel-head"><div><h2 class="panel-title">Chat por lote</h2><div class="panel-caption">Mensajes y archivos del equipo asignado</div></div><div class="chat-panel-actions"><select class="search chat-lot-select" id="chatLotSelect" aria-label="Seleccionar lote"></select><button class="btn btn-danger" id="clearChatButton" type="button" data-admin-manager hidden>Vaciar chat</button></div></div>
           <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
           <form class="chat-composer" id="chatForm">
             <div class="chat-composer-main">
@@ -214,6 +216,30 @@
       </div>
       <div class="form-actions"><button class="btn btn-secondary" type="button" data-close-modal="alertModalBackdrop">Cancelar</button><button class="btn btn-primary" type="submit">Guardar alerta</button></div>
     </form>
+  </div>
+
+  <div class="modal-backdrop" id="chatEditModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="chatEditTitle" hidden>
+    <form class="modal" id="chatEditForm">
+      <div class="modal-head"><div><div class="eyebrow">Editar mensaje</div><h2 id="chatEditTitle">Modificar texto</h2></div><button class="close" type="button" data-close-modal="chatEditModalBackdrop" aria-label="Cerrar">×</button></div>
+      <div class="field"><label for="chatEditText">Mensaje</label><textarea id="chatEditText" maxlength="2000" rows="4" required></textarea></div>
+      <div class="form-actions"><button class="btn btn-secondary" type="button" data-close-modal="chatEditModalBackdrop">Cancelar</button><button class="btn btn-primary" type="submit">Guardar cambios</button></div>
+    </form>
+  </div>
+
+  <div class="modal-backdrop" id="chatDeleteModalBackdrop" role="alertdialog" aria-modal="true" aria-labelledby="chatDeleteTitle" hidden>
+    <div class="modal">
+      <div class="modal-head"><div><div class="eyebrow">Eliminar mensaje</div><h2 id="chatDeleteTitle">Borrar mensaje</h2></div><button class="close" type="button" data-close-modal="chatDeleteModalBackdrop" aria-label="Cerrar">×</button></div>
+      <p id="chatDeleteDescription">El mensaje quedará marcado como eliminado para todos.</p>
+      <div class="form-actions"><button class="btn btn-secondary" type="button" data-close-modal="chatDeleteModalBackdrop">Cancelar</button><button class="btn btn-danger" id="confirmChatDelete" type="button">Eliminar</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="chatClearModalBackdrop" role="alertdialog" aria-modal="true" aria-labelledby="chatClearTitle" hidden>
+    <div class="modal">
+      <div class="modal-head"><div><div class="eyebrow">Vaciar conversación</div><h2 id="chatClearTitle">Eliminar todo el chat</h2></div><button class="close" type="button" data-close-modal="chatClearModalBackdrop" aria-label="Cerrar">×</button></div>
+      <p id="chatClearDescription"></p>
+      <div class="form-actions"><button class="btn btn-secondary" type="button" data-close-modal="chatClearModalBackdrop">Cancelar</button><button class="btn btn-danger" id="confirmChatClear" type="button">Vaciar chat</button></div>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status"></div>

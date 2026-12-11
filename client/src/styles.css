@@ -230,6 +230,13 @@ textarea{font:inherit;resize:vertical}
 .chat-message-meta{display:flex;justify-content:space-between;gap:16px;color:var(--muted);font-size:10px}
 .chat-message-meta strong{color:var(--wine);font-size:11px}
 .chat-message-text{margin:7px 0 0;white-space:pre-wrap;line-height:1.45}
+.chat-message--deleted{color:var(--muted);font-style:italic}
+.chat-message-actions{display:flex;gap:10px;margin-top:8px}
+.chat-message-action{border:0;background:transparent;padding:0;color:var(--wine);font-size:11px;font-weight:800}
+.chat-message-action:hover{text-decoration:underline}
+.chat-message-edited{display:block;margin-top:5px;color:var(--muted);font-size:10px;text-align:right}
+.chat-panel-actions{display:flex;align-items:center;gap:9px}
+.chat-panel-actions .chat-lot-select{max-width:230px}
 .chat-image{display:block;max-width:min(100%,360px);max-height:360px;margin-top:9px;border-radius:9px;object-fit:contain}
 .chat-image-fallback{display:inline-block;margin-top:9px;color:var(--wine);font-size:12px}
 .chat-message audio{display:block;width:min(300px,100%);margin-top:9px}

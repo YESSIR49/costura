@@ -59,12 +59,15 @@ router.post('/register', asyncRoute(async (req, res) => {
   if (!allowRegistration(req.ip)) {
     return res.status(429).json({ error: 'Demasiados intentos de registro. Espera 15 minutos e inténtalo nuevamente.' });
   }
-  const { username, password } = req.body || {};
+  const { username, password, confirmPassword } = req.body || {};
   if (!isText(username, 60) || !/^[\p{L}\p{N}_.-]+$/u.test(username.trim())) {
     return res.status(400).json({ error: 'El usuario solo puede contener letras, números, punto, guion y guion bajo.' });
   }
   if (typeof password !== 'string' || password.length < 12 || password.length > 128) {
     return res.status(400).json({ error: 'La contraseña debe tener entre 12 y 128 caracteres.' });
+  }
+  if (typeof confirmPassword !== 'string' || password !== confirmPassword) {
+    return res.status(400).json({ error: 'La contraseña y su confirmación no coinciden.' });
   }
 
   const [result] = await pool.execute(

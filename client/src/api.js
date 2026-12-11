@@ -109,6 +109,22 @@ export function sendChatMessage(lotId, formData) {
   });
 }
 
+export function editChatMessage(id, text) {
+  return request(`/chat/messages/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ text }),
+  });
+}
+
+export function deleteChatMessage(id) {
+  return request(`/chat/messages/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export function clearChat(lotId = null) {
+  const path = lotId ? `/chat/${encodeURIComponent(lotId)}/messages` : '/chat/messages';
+  return request(path, { method: 'DELETE' });
+}
+
 export function createAlert(alert) {
   return request('/alerts', {
     method: 'POST',

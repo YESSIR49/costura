@@ -112,8 +112,11 @@ export async function ensureWorkflowSchema() {
       archivo_tipo VARCHAR(100) NULL,
       creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       expires_at DATETIME NULL,
+      edited_at DATETIME NULL,
+      deleted_at DATETIME NULL,
       PRIMARY KEY (id),
       KEY idx_chat_lote_id (lote_id, id),
+      KEY idx_chat_mensajes_deleted (deleted_at),
       CONSTRAINT fk_chat_lote FOREIGN KEY (lote_id) REFERENCES lotes(id)
         ON UPDATE CASCADE ON DELETE CASCADE,
       CONSTRAINT fk_chat_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
@@ -125,6 +128,15 @@ export async function ensureWorkflowSchema() {
   }
   if (!await hasIndex('chat_mensajes', 'idx_chat_mensajes_expira')) {
     await pool.query('ALTER TABLE chat_mensajes ADD INDEX idx_chat_mensajes_expira (expires_at)');
+  }
+  if (!await hasColumn('chat_mensajes', 'edited_at')) {
+    await pool.query('ALTER TABLE chat_mensajes ADD COLUMN edited_at DATETIME NULL AFTER expires_at');
+  }
+  if (!await hasColumn('chat_mensajes', 'deleted_at')) {
+    await pool.query('ALTER TABLE chat_mensajes ADD COLUMN deleted_at DATETIME NULL AFTER edited_at');
+  }
+  if (!await hasIndex('chat_mensajes', 'idx_chat_mensajes_deleted')) {
+    await pool.query('ALTER TABLE chat_mensajes ADD INDEX idx_chat_mensajes_deleted (deleted_at)');
   }
   await pool.query(
     'UPDATE chat_mensajes SET expires_at=DATE_ADD(creado_en, INTERVAL 30 DAY) WHERE expires_at IS NULL',
