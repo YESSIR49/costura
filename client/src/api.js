@@ -52,6 +52,10 @@ export function registerUser(user) {
   return request('/auth/register', { method: 'POST', body: JSON.stringify(user) });
 }
 
+export function createManagedUser(user) {
+  return request('/users', { method: 'POST', body: JSON.stringify(user) });
+}
+
 export function updateUserRole(id, role) {
   return request(`/users/${id}/role`, { method: 'PATCH', body: JSON.stringify({ role }) });
 }

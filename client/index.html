@@ -156,6 +156,13 @@
             <button class="btn btn-primary" type="submit">Actualizar contraseña</button>
           </form>
         </article>
+        <article class="panel module-panel" id="profileUsersPanel" hidden>
+          <div class="panel-head">
+            <div><h2 class="panel-title" id="profileUsersTitle">Usuarios</h2><div class="panel-caption" id="profileUsersCaption"></div></div>
+            <button class="btn btn-primary" id="openManagedUserModal" type="button" data-manager-only hidden>＋ Crear trabajador</button>
+          </div>
+          <div class="user-list" id="profileUserList"></div>
+        </article>
       </section>
 
       <div class="footer"><span>Costura · Sistema de gestión de lotes</span><span>Datos sincronizados mediante la API</span></div>
@@ -195,6 +202,19 @@
       <p id="deleteLotDescription"></p>
       <div class="form-actions"><button class="btn btn-secondary" type="button" data-close-modal="deleteLotModalBackdrop">Cancelar</button><button class="btn btn-danger" id="confirmDeleteLot" type="button">Sí, eliminar</button></div>
     </div>
+  </div>
+
+  <div class="modal-backdrop" id="managedUserModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="managedUserTitle" hidden>
+    <form class="modal" id="managedUserForm">
+      <div class="modal-head"><div><div class="eyebrow">Nueva cuenta</div><h2 id="managedUserTitle">Crear trabajador</h2></div><button class="close" type="button" data-close-modal="managedUserModalBackdrop" aria-label="Cerrar">×</button></div>
+      <div class="form-grid">
+        <div class="field full"><label for="managedUserUsername">Usuario</label><input id="managedUserUsername" autocomplete="username" maxlength="60" required></div>
+        <div class="field full"><label for="managedUserPassword">Contraseña (mínimo 12 caracteres)</label><input id="managedUserPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></div>
+        <div class="field full"><label for="managedUserPasswordConfirm">Confirmar contraseña</label><input id="managedUserPasswordConfirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></div>
+        <p class="form-success field full" id="managedUserPasswordMatch" role="status" hidden></p>
+      </div>
+      <div class="form-actions"><button class="btn btn-secondary" type="button" data-close-modal="managedUserModalBackdrop">Cancelar</button><button class="btn btn-primary" type="submit">Crear trabajador</button></div>
+    </form>
   </div>
 
   <div class="modal-backdrop" id="completeModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="completeModalTitle" hidden>

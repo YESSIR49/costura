@@ -31,6 +31,8 @@ Los mensajes del chat, incluidas las imágenes y los audios, se conservan durant
 
 Los trabajadores pueden editar o eliminar sus propios mensajes. Los mensajes editados muestran la etiqueta `editado`; los eliminados permanecen como marcadores visibles con el texto `Mensaje eliminado`. Los administradores y gerentes pueden eliminar mensajes individuales y vaciar el chat de un lote o de todos los lotes.
 
+En Perfil, los trabajadores pueden consultar las cuentas de trabajador registradas. Los gerentes pueden consultar trabajadores y otros gerentes, crear trabajadores y promoverlos a gerente. Para eliminar otro gerente, primero deben convertirlo a trabajador. Las cuentas administradoras no aparecen en las listas de perfil y se mantienen en el módulo Usuarios para administración exclusiva del rol administrador.
+
 ## Desarrollo local con WampServer
 
 Necesitas Node.js 20 o superior, npm y WampServer con MySQL/MariaDB activo.

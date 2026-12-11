@@ -5,6 +5,7 @@ import {
   completeLotDetails,
   createAlert,
   createLot,
+  createManagedUser,
   clearChat,
   deleteChatMessage,
   deleteUser,
@@ -56,6 +57,7 @@ const alertModal = document.getElementById('alertModalBackdrop');
 const completeModal = document.getElementById('completeModalBackdrop');
 const lotDetailsModal = document.getElementById('lotDetailsModalBackdrop');
 const deleteLotModal = document.getElementById('deleteLotModalBackdrop');
+const managedUserModal = document.getElementById('managedUserModalBackdrop');
 const chatEditModal = document.getElementById('chatEditModalBackdrop');
 const chatDeleteModal = document.getElementById('chatDeleteModalBackdrop');
 const chatClearModal = document.getElementById('chatClearModalBackdrop');
@@ -66,6 +68,7 @@ const lotDetailsForm = document.getElementById('lotDetailsForm');
 const loginForm = document.getElementById('loginForm');
 const registerForm = document.getElementById('registerForm');
 const passwordForm = document.getElementById('passwordForm');
+const managedUserForm = document.getElementById('managedUserForm');
 
 function localDateValue(date = new Date()) {
   const offset = date.getTimezoneOffset() * 60000;
@@ -595,8 +598,8 @@ function showView(route) {
   }
 }
 
-function renderUsers() {
-  const list = document.getElementById('userList');
+function renderUsers(containerId = 'userList') {
+  const list = document.getElementById(containerId);
   list.replaceChildren();
   if (!users.length) {
     const empty = document.createElement('p');
@@ -612,24 +615,46 @@ function renderUsers() {
     name.textContent = user.username;
     const controls = document.createElement('div');
     controls.className = 'user-list-controls';
-    const role = document.createElement('select');
-    role.className = 'user-role-select';
-    role.setAttribute('aria-label', `Rol de ${user.username}`);
-    role.dataset.userRole = String(user.id);
-    role.add(new Option('Trabajador', 'trabajador'));
-    role.add(new Option('Gerente', 'gerente'));
-    role.value = user.role;
-    const saveButton = document.createElement('button');
-    saveButton.className = 'btn btn-secondary';
-    saveButton.type = 'button';
-    saveButton.dataset.saveUserRole = String(user.id);
-    saveButton.textContent = 'Guardar rol';
-    const deleteButton = document.createElement('button');
-    deleteButton.className = 'btn btn-danger';
-    deleteButton.type = 'button';
-    deleteButton.dataset.deleteUser = String(user.id);
-    deleteButton.textContent = 'Eliminar';
-    controls.append(role, saveButton, deleteButton);
+    const canManage = ['admin', 'gerente'].includes(currentUser?.role);
+    const canChangeRole = canManage && (
+      currentUser.role === 'admin'
+      || user.role === 'trabajador'
+      || user.role === 'gerente'
+    );
+    const canDelete = currentUser?.role === 'admin'
+      || (currentUser?.role === 'gerente' && user.role === 'trabajador');
+    if (canChangeRole) {
+      const role = document.createElement('select');
+      role.className = 'user-role-select';
+      role.setAttribute('aria-label', `Rol de ${user.username}`);
+      role.dataset.userRole = String(user.id);
+      role.add(new Option('Trabajador', 'trabajador'));
+      if (currentUser.role === 'admin' || user.role === 'trabajador') {
+        role.add(new Option('Gerente', 'gerente'));
+      }
+      role.value = currentUser.role === 'gerente' && user.role === 'gerente'
+        ? 'trabajador'
+        : user.role;
+      const saveButton = document.createElement('button');
+      saveButton.className = 'btn btn-secondary';
+      saveButton.type = 'button';
+      saveButton.dataset.saveUserRole = String(user.id);
+      saveButton.textContent = 'Guardar rol';
+      controls.append(role, saveButton);
+    } else {
+      const roleLabel = document.createElement('span');
+      roleLabel.className = 'user-role-label';
+      roleLabel.textContent = user.role === 'gerente' ? 'Gerente' : 'Trabajador';
+      controls.append(roleLabel);
+    }
+    if (canDelete) {
+      const deleteButton = document.createElement('button');
+      deleteButton.className = 'btn btn-danger';
+      deleteButton.type = 'button';
+      deleteButton.dataset.deleteUser = String(user.id);
+      deleteButton.textContent = 'Eliminar';
+      controls.append(deleteButton);
+    }
     item.append(name, controls);
     list.append(item);
   }
@@ -662,6 +687,7 @@ async function loadUsers() {
   try {
     users = await getUsers();
     renderUsers();
+    renderUsers('profileUserList');
     updateWorkerOptions();
   } catch (error) {
     showToast(`No se pudieron cargar los usuarios: ${error.message}`);
@@ -779,9 +805,19 @@ async function startApplication(user) {
   for (const element of document.querySelectorAll('[data-admin-manager]')) {
     element.hidden = !['admin', 'gerente'].includes(user.role);
   }
+  for (const element of document.querySelectorAll('[data-manager-only]')) {
+    element.hidden = user.role !== 'gerente';
+  }
   for (const element of document.querySelectorAll('[data-worker-only]')) {
     element.hidden = !['trabajador', 'gerente'].includes(user.role);
   }
+  document.getElementById('profileUsersPanel').hidden = user.role === 'admin';
+  document.getElementById('profileUsersTitle').textContent =
+    user.role === 'trabajador' ? 'Trabajadores registrados' : 'Equipo de trabajo';
+  document.getElementById('profileUsersCaption').textContent =
+    user.role === 'trabajador'
+      ? 'Consulta los trabajadores registrados. Solo el administrador o gerente puede gestionar cuentas.'
+      : 'Puedes crear trabajadores, promoverlos a gerente y eliminar únicamente trabajadores.';
   document.getElementById('workerTotalStat').hidden = user.role === 'gerente';
   showView(location.hash.slice(1) || 'inicio');
   refreshLots();
@@ -792,11 +828,11 @@ async function startApplication(user) {
   lotsRefreshTimer = setInterval(() => {
     if (!document.hidden) loadLots({ preserveOnError: true, notifyOnError: false });
   }, 15000);
-  if (['admin', 'gerente'].includes(user.role)) {
-    await Promise.all([loadUsers(), loadAlerts(), loadHistory()]);
-  } else {
-    await loadAlerts();
-  }
+  await Promise.all([
+    loadUsers(),
+    loadAlerts(),
+    ...(['admin', 'gerente'].includes(user.role) ? [loadHistory()] : []),
+  ]);
   clearInterval(alertsRefreshTimer);
   alertsRefreshTimer = setInterval(loadAlerts, 15000);
   await loadLots();
@@ -858,6 +894,7 @@ for (const modal of [
   completeModal,
   lotDetailsModal,
   deleteLotModal,
+  managedUserModal,
   chatEditModal,
   chatDeleteModal,
   chatClearModal,
@@ -1216,7 +1253,7 @@ registerForm.addEventListener('submit', async event => {
   }
 });
 
-document.getElementById('userList').addEventListener('click', async event => {
+async function handleUserListAction(event) {
   const deleteButton = event.target.closest('[data-delete-user]');
   if (deleteButton) {
     const user = users.find(item => String(item.id) === deleteButton.dataset.deleteUser);
@@ -1228,6 +1265,7 @@ document.getElementById('userList').addEventListener('click', async event => {
       await deleteUser(user.id);
       users = users.filter(item => item.id !== user.id);
       renderUsers();
+      renderUsers('profileUserList');
       updateWorkerOptions();
       await loadLots();
       showToast('Usuario eliminado.');
@@ -1241,17 +1279,67 @@ document.getElementById('userList').addEventListener('click', async event => {
   const saveButton = event.target.closest('[data-save-user-role]');
   if (!saveButton) return;
   const userId = Number(saveButton.dataset.saveUserRole);
-  const role = document.querySelector(`[data-user-role="${userId}"]`).value;
+  const role = event.currentTarget.querySelector(`[data-user-role="${userId}"]`).value;
   saveButton.disabled = true;
   try {
     await updateUserRole(userId, role);
     users = users.map(user => user.id === userId ? { ...user, role } : user);
     renderUsers();
+    renderUsers('profileUserList');
     updateWorkerOptions();
     showToast('Rol actualizado.');
   } catch (error) {
     showToast(error.message);
     saveButton.disabled = false;
+  }
+}
+
+document.getElementById('userList').addEventListener('click', handleUserListAction);
+document.getElementById('profileUserList').addEventListener('click', handleUserListAction);
+
+document.getElementById('openManagedUserModal').addEventListener('click', () => {
+  managedUserForm.reset();
+  setModalOpen(managedUserModal, true, 'managedUserUsername');
+});
+
+function updateManagedUserPasswordMatch() {
+  const password = document.getElementById('managedUserPassword').value;
+  const confirmation = document.getElementById('managedUserPasswordConfirm').value;
+  const status = document.getElementById('managedUserPasswordMatch');
+  status.hidden = !password || !confirmation;
+  status.textContent = password === confirmation ? 'Las contraseñas coinciden.' : 'Las contraseñas no coinciden.';
+  status.classList.toggle('form-error', password !== confirmation);
+  status.classList.toggle('form-success', password === confirmation);
+}
+
+document.getElementById('managedUserPassword').addEventListener('input', updateManagedUserPasswordMatch);
+document.getElementById('managedUserPasswordConfirm').addEventListener('input', updateManagedUserPasswordMatch);
+managedUserForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('[type="submit"]');
+  const password = document.getElementById('managedUserPassword').value;
+  const confirmPassword = document.getElementById('managedUserPasswordConfirm').value;
+  if (password !== confirmPassword) {
+    showToast('La contraseña y su confirmación no coinciden.');
+    return;
+  }
+  button.disabled = true;
+  try {
+    const user = await createManagedUser({
+      username: document.getElementById('managedUserUsername').value.trim(),
+      password,
+      confirmPassword,
+    });
+    users = [...users, user].sort((a, b) => a.username.localeCompare(b.username));
+    renderUsers();
+    renderUsers('profileUserList');
+    updateWorkerOptions();
+    setModalOpen(managedUserModal, false);
+    showToast('Trabajador creado.');
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    button.disabled = false;
   }
 });
 

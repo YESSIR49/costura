@@ -209,6 +209,7 @@ textarea{font:inherit;resize:vertical}
 .user-list-controls{display:flex;align-items:center;gap:8px}
 .user-list-controls .btn{padding:8px 11px;font-size:12px}
 .user-role-select{min-width:130px;padding:8px;border:1px solid var(--line);border-radius:9px;background:#fff}
+.user-role-label{padding:8px 10px;border-radius:9px;background:#F4E8EC;color:var(--wine);font-size:12px;font-weight:800}
 .profile-details{display:flex;gap:32px;padding:20px 22px;border-bottom:1px solid #F0E7DC}
 .profile-details div{display:grid;gap:5px}
 .profile-details span{color:var(--muted);font-size:12px}
